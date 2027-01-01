@@ -4,6 +4,7 @@
 #include <vector>
 #include <cstdint>
 #include <cstring>
+#include <algorithm>
 
 int main(int argc, char* argv[]) {
     
@@ -84,11 +85,36 @@ int main(int argc, char* argv[]) {
 
     // std::cout << std::hex << "Address: " << text_address << "\n" << "Offset: " << text_offset << "\n" << "Size: " << text_size << "\n";
     
+    // check if the buffer can fit the .text section
     if (text_offset + text_size >= buf.size()) {
         std::cerr << "ELF provided is corrupted \n";
         return 1;
     }
+
+    // encrypt the buffer 
+    for (size_t i = 0; i < text_size; ++i) {
+        buf[text_offset + i] ^= 0x42;
+    }
     
+    // get the start of the program header
+    const Elf64_Phdr* phdr = reinterpret_cast<Elf64_Phdr*>(buf.data() + ehdr->e_phoff);
+
+    // get maximum byte of load segment
+    uint64_t max_end_of_load_section = 0;
+    // get index of the note segment
+    int note_idx = -1;
+    for (size_t i = 0; i < ehdr->e_phnum; ++i) {
+        if (phdr[i].p_type == PT_LOAD) {
+            // put the maximum index by checking the current index with address + mem
+            max_end_of_load_section = std::max(max_end_of_load_section, phdr[i].p_vaddr + phdr[i].p_memsz);
+        }
+
+        // check if the current section is note store it's index
+        if (phdr[i].p_type == PT_NOTE) {
+            note_idx = static_cast<int>(i);
+        }
+
+    }
 
     return 0;
 }
